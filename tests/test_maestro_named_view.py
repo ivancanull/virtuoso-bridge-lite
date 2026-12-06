@@ -29,7 +29,7 @@ def test_open_session_names_view_and_mode():
 def test_open_session_defaults_are_unchanged():
     client = _Client()
     lifecycle.open_session(client, "L", "TB")
-    assert 'maeOpenSetup("L" "TB" "maestro" ?mode "a")' in client.calls[0]
+    assert 'maeOpenSetup("L" "TB" "maestro")' in client.calls[0]
 
 
 def test_open_session_rejects_unknown_mode():

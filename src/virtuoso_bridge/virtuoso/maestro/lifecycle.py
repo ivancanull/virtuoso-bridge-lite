@@ -307,8 +307,9 @@ def open_session(client: VirtuosoClient, lib: str, cell: str, mode: str = "a",
     escaped_lib = escape_skill_string(lib)
     escaped_cell = escape_skill_string(cell)
     escaped_view = escape_skill_string(view)
+    mode_arg = ' ?mode "r"' if mode == "r" else ""
     r = client.execute_skill(
-        f'let((session) session = maeOpenSetup("{escaped_lib}" "{escaped_cell}" "{escaped_view}" ?mode "{mode}") '
+        f'let((session) session = maeOpenSetup("{escaped_lib}" "{escaped_cell}" "{escaped_view}"{mode_arg}) '
         f'printf("[%s maeOpenSetup] %s/%s  session=%s\\n" nth(2 parseString(getCurrentTime())) '
         f'"{escaped_lib}" "{escaped_cell}" session) '
         f'session)')
