@@ -1010,12 +1010,12 @@ def migrate_adexl_to_maestro(client: VirtuosoClient, lib: str, cell: str,
 # ---------------------------------------------------------------------------
 
 def save_setup(client: VirtuosoClient, lib: str, cell: str, *,
-               session: str = "") -> str:
-    """maeSaveSetup — save the maestro setup to disk."""
+               session: str = "", view: str = "maestro") -> str:
+    """maeSaveSetup — save the Maestro setup view *view* to disk."""
     s = f' ?session "{escape_skill_string(session)}"' if session else ""
     return _q(client,
         f'maeSaveSetup(?lib "{escape_skill_string(lib)}" '
-        f'?cell "{escape_skill_string(cell)}" ?view "maestro"{s})')
+        f'?cell "{escape_skill_string(cell)}" ?view "{escape_skill_string(view)}"{s})')
 
 
 # ---------------------------------------------------------------------------
