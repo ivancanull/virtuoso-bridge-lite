@@ -282,6 +282,7 @@ class SchematicOps:
         recreate_all: bool = True,
         run_dir: str | Path | None = None,
         timeout: int = 120,
+        allow_unsaved: bool = False,
     ) -> SchematicNetlistExportResult:
         """Export a schematic netlist package through Virtuoso's netlister.
 
@@ -303,6 +304,7 @@ class SchematicOps:
             recreate_all=recreate_all,
             run_dir=run_dir,
             timeout=timeout,
+            allow_unsaved=allow_unsaved,
         )
 
     def import_netlist(

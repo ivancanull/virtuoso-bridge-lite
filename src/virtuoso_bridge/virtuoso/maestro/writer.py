@@ -922,11 +922,16 @@ def _check_run_points(client: VirtuosoClient, history: str, *, session: str,
 
 def create_netlist_for_corner(client: VirtuosoClient, test: str,
                               corner: str, output_dir: str, *,
-                              session: str = "") -> str:
+                              session: str = "", allow_unsaved: bool = False) -> str:
     """maeCreateNetlistForCorner — export standalone netlist for a corner.
 
     If *session* is omitted, Cadence uses the current Maestro session.
+    Refused while any open cellview has unsaved edits unless *allow_unsaved*
+    (an in-process netlist of a half-edited hierarchy can abort Virtuoso).
     """
+    if not allow_unsaved:
+        from virtuoso_bridge.virtuoso.schematic.netlist import refuse_unsaved_edits
+        refuse_unsaved_edits(client, what=f"netlist Maestro test {test} / {corner}")
     s = f' ?session "{escape_skill_string(session)}"' if session else ""
     return _q(client,
         f'maeCreateNetlistForCorner("{escape_skill_string(test)}" '

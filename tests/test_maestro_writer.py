@@ -18,6 +18,15 @@ from virtuoso_bridge.models import ExecutionStatus, VirtuosoResult
 from virtuoso_bridge.virtuoso.dialogs import DialogBlockedError
 from virtuoso_bridge.virtuoso.requests import RequestHandle, RequestRecoveryError
 
+import virtuoso_bridge.virtuoso.schematic.netlist as _netlist_module
+
+
+@pytest.fixture(autouse=True)
+def _no_unsaved_guard(monkeypatch):
+    """Fake clients answer every SKILL call; skip the unsaved-edits probe in these writer tests."""
+    monkeypatch.setattr(_netlist_module, "refuse_unsaved_edits", lambda client, **kw: None)
+
+
 
 class _RecordingClient:
     def __init__(self) -> None:

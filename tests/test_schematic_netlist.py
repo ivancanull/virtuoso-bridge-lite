@@ -21,6 +21,37 @@ from virtuoso_bridge.virtuoso.schematic import (
 )
 from virtuoso_bridge.virtuoso.schematic import netlist as schematic_netlist_module
 
+import virtuoso_bridge.virtuoso.schematic.netlist as _unsaved_netlist_module
+
+
+@pytest.fixture(autouse=True)
+def _no_unsaved_guard(request, monkeypatch):
+    """The fake clients answer every SKILL call with a netlist path; skip the unsaved-edits probe here."""
+    if "unsaved" not in request.node.name:
+        monkeypatch.setattr(_unsaved_netlist_module, "refuse_unsaved_edits", lambda client, **kw: None)
+
+
+def test_export_refuses_while_unsaved_edits_are_open(tmp_path):
+    calls = []
+
+    class Client:
+        def execute_skill(self, skill, *, timeout):
+            calls.append(skill)
+            return {"status": "success", "output": '"lib/TB/schematic lib/SUB/layout"'}
+
+    with pytest.raises(_unsaved_netlist_module.UnsavedEditsError, match="lib/TB/schematic"):
+        _unsaved_netlist_module.export_schematic_netlist(Client(), "lib", "TB", tmp_path / "out")
+    assert len(calls) == 1 and "modifiedButNotSaved" in calls[0]
+
+
+def test_export_unsaved_guard_passes_when_nothing_is_unsaved(tmp_path):
+    class Client:
+        def execute_skill(self, skill, *, timeout):
+            return {"status": "success", "output": '""'}
+
+    _unsaved_netlist_module.refuse_unsaved_edits(Client())
+
+
 _SOURCE_FILE = "/tmp/generated/netlist/input.scs"
 _SPECTRE_TEXT = "simulator lang=spectre\n"
 _IMPORTED = {"status": "success", "output": '("imported" "demoLib" "nand2")'}

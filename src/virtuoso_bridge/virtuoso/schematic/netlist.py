@@ -181,6 +181,41 @@ def schematic_export_netlist_skill(
     )
 
 
+UNSAVED_CELLVIEWS_SKILL = (
+    'let((out) foreach(cv dbGetOpenCellViews() when(cv~>modifiedButNotSaved '
+    'out=cons(sprintf(nil "%s/%s/%s" cv~>libName cv~>cellName cv~>viewName) out))) '
+    'buildString(out " "))'
+)
+
+
+class UnsavedEditsError(RuntimeError):
+    """In-process netlisting refused: cellviews with unsaved edits are open."""
+
+
+def refuse_unsaved_edits(client: Any, *, what: str = "netlist") -> None:
+    """Refuse in-process netlisting while any open cellview has unsaved edits.
+
+    Virtuoso's netlister runs inside the GUI process. Netlisting a hierarchy
+    that is half edited (a schematic or config open with unsaved changes) has
+    aborted the whole Virtuoso session in ``hnlDescendHierarchy``, taking every
+    open window with it. Save first, or netlist out of process (``si -batch``).
+    """
+    result = client.execute_skill(UNSAVED_CELLVIEWS_SKILL, timeout=30)
+    if not _result_ok(result):
+        return
+    text = _result_output(result).strip()
+    if len(text) >= 2 and text[0] == text[-1] == '"':
+        text = text[1:-1].replace('\\"', '"')
+    names = text.split() if text != "nil" else []
+    if names:
+        raise UnsavedEditsError(
+            f"refusing to {what} inside Virtuoso: open cellviews have unsaved edits "
+            f"({', '.join(names[:8])}{' ...' if len(names) > 8 else ''}). Save them first, "
+            "or netlist out of process with si -batch; pass allow_unsaved=True only if "
+            "none of them is in the netlisted hierarchy."
+        )
+
+
 def export_schematic_netlist(
     client: Any,
     lib: str,
@@ -192,8 +227,12 @@ def export_schematic_netlist(
     recreate_all: bool = True,
     run_dir: str | Path | None = None,
     timeout: int = 120,
+    allow_unsaved: bool = False,
 ) -> SchematicNetlistExportResult:
     """Export a schematic netlist package to ``output_dir``.
+
+    Refused while any open cellview has unsaved edits (see
+    :func:`refuse_unsaved_edits`) unless ``allow_unsaved``.
 
     ``createNetlist`` produces an ``input.scs`` file plus adjacent support
     files. Downloading the containing directory preserves relative includes.
@@ -221,6 +260,8 @@ def export_schematic_netlist(
     """
     if run_dir is not None and not PurePosixPath(str(run_dir)).is_absolute():
         raise ValueError(f"run_dir must be an absolute path on the Virtuoso host: {run_dir}")
+    if not allow_unsaved:
+        refuse_unsaved_edits(client, what=f"netlist {lib}/{cell}/{view}")
     resolved_run_dir = _resolve_run_dir(run_dir, lib, cell, purpose="export")
     skill = schematic_export_netlist_skill(
         lib,
