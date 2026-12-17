@@ -1111,6 +1111,28 @@ def _connected_virtuoso_pid(timeout: float) -> int:
             _close_quietly(ssh)
 
 
+def _host_config_hint(exc: BaseException) -> str:
+    """Name the .env that was read when it gave no host for the profile.
+
+    A project often keeps its Bridge settings in a file the upward ``.env``
+    search does not find (for example ``private/bridge.env``); the CLI then
+    falls back to the user file, which may not define this profile's host.
+    """
+    text = str(exc)
+    if "not set" not in text and "No remote host" not in text:
+        return ""
+    from virtuoso_bridge.env import resolve_env_path
+
+    try:
+        path = resolve_env_path()
+    except Exception:  # noqa: BLE001 - a hint must never mask the original error
+        path = None
+    read = f"read {path}" if path else "no .env file found"
+    profile = _get_cli_profile()
+    return (f" ({read}, profile {profile or 'default'}; pass --env FILE naming the env file "
+            "that defines this profile's host, e.g. the project's Bridge env)")
+
+
 def cli_inspect_dialogs(
     *, pid: int | None = None, display: str | None = None, ciw_window: str | None = None,
     timeout: float = 15, json_output: bool = False,
@@ -1130,7 +1152,7 @@ def cli_inspect_dialogs(
             load_vb_env()
             pid = _connected_virtuoso_pid(timeout)
         except (Exception, SystemExit) as exc:
-            message = f"Cannot identify the CIW from the bridge handshake: {exc}"
+            message = f"Cannot identify the CIW from the bridge handshake: {exc}{_host_config_hint(exc)}"
             if json_output:
                 print(json.dumps({"status": "indeterminate", "target": None, "dialogs": [],
                                   "diagnostics": [message]}, indent=2, ensure_ascii=False))
@@ -1153,7 +1175,8 @@ def cli_inspect_dialogs(
         )
         report = parse_inspection(payload, target)
     except (Exception, SystemExit) as exc:
-        report = DialogInspection(status="indeterminate", target=target, diagnostics=[str(exc)])
+        report = DialogInspection(status="indeterminate", target=target,
+                                  diagnostics=[f"{exc}{_host_config_hint(exc)}"])
     finally:
         _close_quietly(runner)
     if json_output:
